@@ -1,0 +1,10 @@
+{
+    "Lua.diagnostics.globals": [
+        "cache",
+        "lib"
+    ],
+    "Lua.diagnostics.disable": [
+        "lowercase-global",
+        "undefined-global"
+    ]
+}
