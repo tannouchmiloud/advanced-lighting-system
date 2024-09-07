@@ -103,6 +103,12 @@ CreateThread(function()
             end
         end
 
+        local vehicles = GetGamePool('CVehicle')
+
+        for i = 1, #vehicles do
+            SetVehicleAutoRepairDisabled(vehicles[i], true)
+        end
+
         Wait(1000)
     end
 end)
@@ -338,10 +344,6 @@ lib.onCache('vehicle', function(value)
             currentSiren = profile.siren
 
             currentSirenboxUi = Config.Sirens[currentSiren].textureDict
-
-            stage1:disable(false)
-            stage2:disable(false)
-            stage3:disable(false)
 
             SendNUIMessage({
                 _type = 'hud',
@@ -790,6 +792,24 @@ stateBagWrapper('sirenMode', function(veh, soundMode)
         else
             PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].manual, veh, soundset, false, 0)
         end
+    elseif soundMode == 5 then
+        if Entity(veh).state.rumbler then
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].rumblerFourth, veh, Config.Sirens[profile.siren].secondarySoundset, false, 0)
+        else
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].fifthTone, veh, soundset, false, 0)
+        end
+    elseif soundMode == 6 then
+        if Entity(veh).state.rumbler then
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].rumblerSixth, veh, Config.Sirens[profile.siren].secondarySoundset, false, 0)
+        else
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].sixthTone, veh, soundset, false, 0)
+        end
+    elseif soundMode == 7 then
+        if Entity(veh).state.rumbler then
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].rumblerSeventh, veh, Config.Sirens[profile.siren].secondarySoundset, false, 0)
+        else
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].seventhTone, veh, soundset, false, 0)
+        end
     end
 end)
 
@@ -1128,10 +1148,10 @@ local function handleStageChange(newStage)
     state:set('stage', newStage, true)
 end
 
-stage1 = lib.addKeybind({
-    name = 'stage1',
-    description = 'Stage 1',
-    defaultKey = Config.Controls.stage1,
+cycleStage = lib.addKeybind({
+    name = 'cycleStage',
+    description = 'Cycle Stage',
+    defaultKey = Config.Controls.cycleStage,
     onPressed = function()
         if not isVehAllowed(false) then return end
         local state = Entity(cache.vehicle).state
@@ -1148,144 +1168,31 @@ stage1 = lib.addKeybind({
         end
 
         local previousStage = state.stage
-        local newStage = previousStage == 1 and 0 or 1
+        local newStage = previousStage == 3 and 0 or previousStage + 1
+        handleStageChange(newStage)
+
+        local file = Config.Sirens[currentSiren].onSound
+        local volume = 0.4
+
+        if newStage == 0 then
+            file = Config.Sirens[currentSiren].offSound
+
+            if currentSirenboxUi == 'smart-controller-siren-box' then
+                file = Config.Sirens[currentSiren].stage3OffSound
+                volume = 0.15
+            elseif currentSirenboxUi == 'code3-z3-siren-box' then
+                file = Config.Sirens[currentSiren].stage3OffSound
+                volume = 0.15
+            end
+        end
 
         SendNUIMessage({
             _type  = 'audio',
-            file   = newStage == 0 and Config.Sirens[currentSiren].offSound or Config.Sirens[currentSiren].onSound,
-            volume = 0.7
+            file   = file,
+            volume = volume
         })
-
-        handleStageChange(newStage)
     end
 })
-
-stage2 = lib.addKeybind({
-    name = 'stage2',
-    description = 'Stage 2',
-    defaultKey = Config.Controls.stage2,
-    onPressed = function()
-        if not isVehAllowed(false) then return end
-        local state = Entity(cache.vehicle).state
-        if not state.stateEnsured then return end
-        if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
-            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
-
-            return
-        end
-
-        local previousStage = state.stage
-        local newStage = previousStage == 2 and 0 or 2
-
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = newStage == 0 and Config.Sirens[currentSiren].offSound or Config.Sirens[currentSiren].onSound,
-            volume = 0.7
-        })
-
-        handleStageChange(newStage)
-    end
-})
-
-stage3 = lib.addKeybind({
-    name = 'stage3',
-    description = 'Stage 3',
-    defaultKey = Config.Controls.stage3,
-    onPressed = function()
-        if not isVehAllowed(false) then return end
-        local state = Entity(cache.vehicle).state
-        if not state.stateEnsured then return end
-        if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
-            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
-
-            return
-        end
-
-        local previousStage = state.stage
-        local newStage = previousStage == 3 and 0 or 3
-        local volume = 0.7
-
-        if currentSirenboxUi == 'code3-z3-siren-box' then
-            local soundToPlay = Config.Sirens[currentSiren].onSound
-
-            if previousStage == 0 or previousStage == 3 then
-                volume = 0.15
-                soundToPlay = Config.Sirens[currentSiren].stage3OffSound
-            end
-
-            SendNUIMessage({
-                _type  = 'audio',
-                file   = soundToPlay,
-                volume = volume
-            })
-        else
-            if previousStage == 3 then
-                volume = 0.15
-            end
-
-            SendNUIMessage({
-                _type  = 'audio',
-                file   = newStage == 0 and Config.Sirens[currentSiren].stage3OffSound or Config.Sirens[currentSiren].onSound,
-                volume = volume
-            })
-        end
-
-        handleStageChange(newStage)
-    end
-})
-
-if Config.cycleStageKeybind then
-    lib.addKeybind({
-        name = 'cycleStage',
-        description = 'Cycle Stage',
-        defaultKey = Config.Controls.cycleStage,
-        onPressed = function()
-            if not isVehAllowed(false) then return end
-            local state = Entity(cache.vehicle).state
-            if not state.stateEnsured then return end
-            if state.keyLock then
-                SendNUIMessage({
-                    _type = 'audio',
-                    file = 'Locked_Press',
-                    volume = 0.2
-                })
-                notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
-
-                return
-            end
-
-            local previousStage = state.stage
-            local newStage = previousStage == 3 and 0 or previousStage + 1
-            handleStageChange(newStage)
-
-            local file = Config.Sirens[currentSiren].onSound
-            local volume = 0.7
-
-            if newStage == 0 then
-                file = currentSirenboxUi == 'smart-controller-siren-box' and Config.Sirens[currentSiren].stage3OffSound or Config.Sirens[currentSiren].offSound
-                if currentSirenboxUi == 'smart-controller-siren-box' then
-                    volume = 0.15
-                end
-            end
-
-            SendNUIMessage({
-                _type  = 'audio',
-                file   = file,
-                volume = volume
-            })
-        end
-    })
-end
 
 lib.addKeybind({
     name = 'manualSiren',
@@ -1383,6 +1290,150 @@ lib.addKeybind({
         if state.horn then
             state:set('horn', true, true)
         end
+    end
+})
+
+lib.addKeybind({
+    name = 'fourthTone',
+    description = 'Fourth tone',
+    defaultKey = Config.Controls.fourthTone,
+    onPressed = function()
+        if not isVehAllowed(false) then return end
+
+        local state = Entity(cache.vehicle).state
+
+        if not state.stateEnsured then return end
+
+        if state.keyLock then
+            SendNUIMessage({
+                _type = 'audio',
+                file = 'Locked_Press',
+                volume = 0.2
+            })
+            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
+
+            return
+        end
+
+        local newSirenMode = state.sirenMode == 5 and 0 or 5
+
+        SendNUIMessage({
+            _type   = 'hud',
+            item    = 'fourth',
+            state   = newSirenMode == 5,
+        })
+
+        if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
+            SendNUIMessage({
+                _type  = 'hud',
+                item = 'standby',
+                state = newSirenMode == 5,
+            })
+        end
+
+        SendNUIMessage({
+            _type  = 'audio',
+            file   = Config.Sirens[currentSiren].upgradeSound,
+            volume = 0.5
+        })
+
+        state:set('sirenMode', newSirenMode, true)
+    end
+})
+
+lib.addKeybind({
+    name = 'fifthTone',
+    description = 'Fifth tone',
+    defaultKey = Config.Controls.fifthTone,
+    onPressed = function()
+        if not isVehAllowed(false) then return end
+
+        local state = Entity(cache.vehicle).state
+
+        if not state.stateEnsured then return end
+
+        if state.keyLock then
+            SendNUIMessage({
+                _type = 'audio',
+                file = 'Locked_Press',
+                volume = 0.2
+            })
+            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
+
+            return
+        end
+
+        local newSirenMode = state.sirenMode == 6 and 0 or 6
+
+        SendNUIMessage({
+            _type   = 'hud',
+            item    = 'fifth',
+            state   = newSirenMode == 6,
+        })
+
+        if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
+            SendNUIMessage({
+                _type  = 'hud',
+                item = 'standby',
+                state = newSirenMode == 6,
+            })
+        end
+
+        SendNUIMessage({
+            _type  = 'audio',
+            file   = Config.Sirens[currentSiren].upgradeSound,
+            volume = 0.5
+        })
+
+        state:set('sirenMode', newSirenMode, true)
+    end
+})
+
+lib.addKeybind({
+    name = 'sixthTone',
+    description = 'Sixth tone',
+    defaultKey = Config.Controls.sixthTone,
+    onPressed = function()
+        if not isVehAllowed(false) then return end
+
+        local state = Entity(cache.vehicle).state
+
+        if not state.stateEnsured then return end
+
+        if state.keyLock then
+            SendNUIMessage({
+                _type = 'audio',
+                file = 'Locked_Press',
+                volume = 0.2
+            })
+            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
+
+            return
+        end
+
+        local newSirenMode = state.sirenMode == 7 and 0 or 7
+
+        SendNUIMessage({
+            _type   = 'hud',
+            item    = 'sixth',
+            state   = newSirenMode == 7,
+        })
+
+        if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
+            SendNUIMessage({
+                _type  = 'hud',
+                item = 'standby',
+                state = newSirenMode == 7,
+            })
+        end
+
+        SendNUIMessage({
+            _type  = 'audio',
+            file   = Config.Sirens[currentSiren].upgradeSound,
+            volume = 0.5
+        })
+
+        state:set('sirenMode', newSirenMode, true)
     end
 })
 

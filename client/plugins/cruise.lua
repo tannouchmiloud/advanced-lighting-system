@@ -7,10 +7,11 @@ lib.addKeybind({
     description = 'Cruise lights',
     defaultKey = Config.Controls.cruise,
     onPressed = function()
-        if not isVehAllowed(true) then return end
         local state = Entity(cache.vehicle).state
         if not state.stateEnsured then return end
-        if not Config.EquipmentSetups[GetEntityModel(cache.vehicle)].useCruiseLights then return end
+        local profile = getVehicleProfile(GetEntityModel(cache.vehicle))
+        if not profile or not profile.cruiseConfig or not profile.cruiseConfig.useCruiseLights then return end
+
         if state.keyLock then
             SendNUIMessage({
                 _type = 'audio',
@@ -22,41 +23,42 @@ lib.addKeybind({
             return
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].cruiseLightExtras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].cruiseLightExtras[i], state.cruise)
+        for i = 1, #profile.cruiseConfig.cruiseLightExtras do
+            SetVehicleExtra(cache.vehicle, profile.cruiseConfig.cruiseLightExtras[i], state.cruise)
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].stage1Extras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].stage1Extras[i], true)
+        for i = 1, #profile.stage1Extras do
+            SetVehicleExtra(cache.vehicle, profile.stage1Extras[i], true)
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].stage2Extras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].stage2Extras[i], true)
+        for i = 1, #profile.stage2Extras do
+            SetVehicleExtra(cache.vehicle, profile.stage2Extras[i], true)
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].stage3Extras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].stage3Extras[i], true)
+        for i = 1, #profile.stage3Extras do
+            SetVehicleExtra(cache.vehicle, profile.stage3Extras[i], true)
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].parkModeExtras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].parkModeExtras[i], true)
+        for i = 1, #profile.parkModeExtras do
+            SetVehicleExtra(cache.vehicle, profile.parkModeExtras[i], true)
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].dayParkModeExtras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].dayParkModeExtras[i], true)
+        for i = 1, #profile.dayParkModeExtras do
+            SetVehicleExtra(cache.vehicle, profile.dayParkModeExtras[i], true)
         end
 
-        for i = 1, #Config.EquipmentSetups[GetEntityModel(cache.vehicle)].nightParkModeExtras do
-            SetVehicleExtra(cache.vehicle, Config.EquipmentSetups[GetEntityModel(cache.vehicle)].nightParkModeExtras[i], true)
+        for i = 1, #profile.nightParkModeExtras do
+            SetVehicleExtra(cache.vehicle, profile.nightParkModeExtras[i], true)
         end
 
         if state.stage > 0 and state.cruise then
             local currentStage = ('stage%sExtras'):format(state.stage)
-            local stageExtras = Config.EquipmentSetups[GetEntityModel(cache.vehicle)][currentStage]
+            local stageExtras = profile[currentStage]
 
             if not stageExtras then return end
 
             for i = 1, #stageExtras do
+                ---@diagnostic disable-next-line: param-type-mismatch
                 SetVehicleExtra(cache.vehicle, stageExtras[i], false)
             end
         else

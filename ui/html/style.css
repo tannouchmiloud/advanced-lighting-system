@@ -73,25 +73,6 @@ body {
     bottom: 0;
 }
 
-#nergy-siren-box {
-    display: none;
-    position: absolute;
-    overflow: hidden;
-    width: 856px;
-    height: 445px;
-    left: 0%;
-    top: 60%;
-    transform-origin: left top;
-    transform: scale(0.35);
-    background: url("../textures/soundoffnergy/bg.png") no-repeat;
-    background-size: contain;
-}
-
-#nergy-siren-box .buttonbox img {
-    width: 100%;
-    bottom: 0;
-}
-
 .slide,
 #fs-standbyon,
 #fs-wailon,
@@ -108,7 +89,7 @@ body {
     bottom: 0;
 }
 
-#wh-airhornon, #wh-manualon, #wh-prtyon, #wh-wailon, #wh-yelpon, #wh-stage1, #wh-stage2, #wh-stage3, #wh-cruiseon, #wh-rumbleron, #c3-cruiseon, #nergy-masteroff, #nergy-wailon, #nergy-yelpon, #nergy-sirenon, #nergy-sirenoff {
+#wh-airhornon, #wh-manualon, #wh-prtyon, #wh-wailon, #wh-yelpon, #wh-stage1, #wh-stage2, #wh-stage3, #wh-cruiseon, #wh-rumbleron, #c3-cruiseon {
     position: absolute;
     top: 0;
     left: 0;

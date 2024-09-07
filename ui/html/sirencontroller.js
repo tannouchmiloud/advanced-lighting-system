@@ -8,15 +8,13 @@ const audioPlayers = new Map();
 const sirenBoxes = {
     'smart-controller-siren-box': document.getElementById('smart-controller-siren-box'),
     'code3-z3-siren-box': document.getElementById('code3-z3-siren-box'),
-    'whelen-handheld-siren-box': document.getElementById('whelen-handheld-siren-box'),
-    'nergy-siren-box': document.getElementById('nergy-siren-box')
+    'whelen-handheld-siren-box': document.getElementById('whelen-handheld-siren-box')
 };
 
 const backup = {
     'smart-controller-siren-box': { left: sirenBoxes['smart-controller-siren-box'].style.left, top: sirenBoxes['smart-controller-siren-box'].style.top, scale: 0.4 },
     'code3-z3-siren-box': { left: sirenBoxes['code3-z3-siren-box'].style.left, top: sirenBoxes['code3-z3-siren-box'].style.top, scale: 0.35 },
-    'whelen-handheld-siren-box': { left: sirenBoxes['whelen-handheld-siren-box'].style.left, top: sirenBoxes['whelen-handheld-siren-box'].style.top, scale: 0.1 },
-    'nergy-siren-box': { left: sirenBoxes['nergy-siren-box'].style.left, top: sirenBoxes['nergy-siren-box'].style.top, scale: 0.35 }
+    'whelen-handheld-siren-box': { left: sirenBoxes['whelen-handheld-siren-box'].style.left, top: sirenBoxes['whelen-handheld-siren-box'].style.top, scale: 0.1 }
 };
 
 Object.values(sirenBoxes).forEach(box => {
@@ -66,8 +64,6 @@ window.addEventListener('message', (event) => {
                         $('#c3-slide0').show();
                     } else if (currentSirenbox === 'whelen-handheld-siren-box') {
                         $('#whelen-handheld-siren-box').show();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-siren-box').show();
                     }
                 } else {
                     if (currentSirenbox === 'smart-controller-siren-box') {
@@ -77,8 +73,6 @@ window.addEventListener('message', (event) => {
                         $('#c3-slide0').hide();
                     } else if (currentSirenbox === 'whelen-handheld-siren-box') {
                         $('#whelen-handheld-siren-box').hide();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-siren-box').hide();
                     }
                 }
                 break;
@@ -121,14 +115,6 @@ window.addEventListener('message', (event) => {
                         } else {
                             $('#wh-buttonsstandby').hide();
                         }
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#smart-controller-siren-box').fadeOut();
-                        $('#code3-z3-siren-box').fadeOut();
-                        $('#c3-slide0').fadeOut();
-                        $('#whelen-handheld-siren-box').fadeOut();
-                        $('#nergy-siren-box').fadeIn();
-                        $('#nergy-masteroff').fadeIn();
-                        $('#nergy-sirenoff').fadeIn();
                     }
                 } else {
                     if (currentSirenbox === 'smart-controller-siren-box') {
@@ -137,10 +123,6 @@ window.addEventListener('message', (event) => {
                         $('#code3-z3-siren-box').fadeOut();
                     } else if (currentSirenbox === 'whelen-handheld-siren-box') {
                         $('#whelen-handheld-siren-box').fadeOut();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-siren-box').fadeOut();
-                        $('#nergy-masteroff').fadeOut();
-                        $('#nergy-sirenoff').fadeOut();
                     }
                 }
                 break;
@@ -158,10 +140,6 @@ window.addEventListener('message', (event) => {
                         $('#wh-yelpon').hide();
                         $('#wh-prtyon').hide();
                         $('#wh-wailon').show();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-yelpon').hide();
-                        $('#nergy-wailon').show();
-                        $('#nergy-sirenoff').hide();
                     }
                 } else {
                     if (currentSirenbox === 'smart-controller-siren-box') {
@@ -170,9 +148,6 @@ window.addEventListener('message', (event) => {
                         $('#c3-wailon').hide();
                     } else if (currentSirenbox === 'whelen-handheld-siren-box') {
                         $('#wh-wailon').hide();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-wailon').hide();
-                        $('#nergy-sirenoff').show();
                     }
                 }
                 break;
@@ -220,10 +195,6 @@ window.addEventListener('message', (event) => {
                         $('#wh-wailon').hide();
                         $('#wh-prtyon').hide();
                         $('#wh-yelpon').show();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-wailon').hide();
-                        $('#nergy-yelpon').show();
-                        $('#nergy-sirenoff').hide();
                     }
                 } else {
                     if (currentSirenbox === 'smart-controller-siren-box') {
@@ -232,9 +203,6 @@ window.addEventListener('message', (event) => {
                         $('#c3-yelpon').hide();
                     } else if (currentSirenbox === 'whelen-handheld-siren-box') {
                         $('#wh-yelpon').hide();
-                    } else if (currentSirenbox === 'nergy-siren-box') {
-                        $('#nergy-yelpon').hide();
-                        $('#nergy-sirenoff').show();
                     }
                 }
                 break;
@@ -260,6 +228,81 @@ window.addEventListener('message', (event) => {
                         $('#c3-prtyon').hide();
                     } else if (currentSirenbox === 'whelen-handheld-siren-box') {
                         $('#wh-prtyon').hide();
+                    }
+                }
+                break;
+            case 'fourth':
+                if (event.data.state === true) {
+                    if (currentSirenbox === 'smart-controller-siren-box') {
+                        $('#fs-prtyon').hide();
+                        $('#fs-yelpon').hide();
+                        $('#fs-wailon').show();
+                    } else if (currentSirenbox === 'code3-z3-siren-box') {
+                        $('#c3-prtyon').hide();
+                        $('#c3-yelpon').hide();
+                        $('#c3-wailon').show();
+                    } else if (currentSirenbox === 'whelen-handheld-siren-box') {
+                        $('#wh-prtyon').hide();
+                        $('#wh-yelpon').hide();
+                        $('#wh-wailon').show();
+                    }
+                } else {
+                    if (currentSirenbox === 'smart-controller-siren-box') {
+                        $('#fs-wailon').hide();
+                    } else if (currentSirenbox === 'code3-z3-siren-box') {
+                        $('#c3-wailon').hide();
+                    } else if (currentSirenbox === 'whelen-handheld-siren-box') {
+                        $('#wh-wailon').hide();
+                    }
+                }
+                break;
+            case 'fifth':
+                if (event.data.state === true) {
+                    if (currentSirenbox === 'smart-controller-siren-box') {
+                        $('#fs-yelpon').hide();
+                        $('#fs-prtyon').hide();
+                        $('#fs-wailon').show();
+                    } else if (currentSirenbox === 'code3-z3-siren-box') {
+                        $('#c3-yelpon').hide();
+                        $('#c3-prtyon').hide();
+                        $('#c3-wailon').show();
+                    } else if (currentSirenbox === 'whelen-handheld-siren-box') {
+                        $('#wh-yelpon').hide();
+                        $('#wh-prtyon').hide();
+                        $('#wh-wailon').show();
+                    }
+                } else {
+                    if (currentSirenbox === 'smart-controller-siren-box') {
+                        $('#fs-wailon').hide();
+                    } else if (currentSirenbox === 'code3-z3-siren-box') {
+                        $('#c3-wailon').hide();
+                    } else if (currentSirenbox === 'whelen-handheld-siren-box') {
+                        $('#wh-wailon').hide();
+                    }
+                }
+                break;
+            case 'sixth':
+                if (event.data.state === true) {
+                    if (currentSirenbox === 'smart-controller-siren-box') {
+                        $('#fs-yelpon').hide();
+                        $('#fs-prtyon').hide();
+                        $('#fs-wailon').show();
+                    } else if (currentSirenbox === 'code3-z3-siren-box') {
+                        $('#c3-yelpon').hide();
+                        $('#c3-prtyon').hide();
+                        $('#c3-wailon').show();
+                    } else if (currentSirenbox === 'whelen-handheld-siren-box') {
+                        $('#wh-yelpon').hide();
+                        $('#wh-prtyon').hide();
+                        $('#wh-wailon').show();
+                    }
+                } else {
+                    if (currentSirenbox === 'smart-controller-siren-box') {
+                        $('#fs-wailon').hide();
+                    } else if (currentSirenbox === 'code3-z3-siren-box') {
+                        $('#c3-wailon').hide();
+                    } else if (currentSirenbox === 'whelen-handheld-siren-box') {
+                        $('#wh-wailon').hide();
                     }
                 }
                 break;
