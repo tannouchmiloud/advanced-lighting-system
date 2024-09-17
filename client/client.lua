@@ -769,6 +769,11 @@ stateBagWrapper('sirenMode', function(veh, soundMode)
     local soundset = Config.Sirens[profile.siren].soundset
 
     if soundMode == 1 then
+        if usedSound and Config.Sirens[profile.siren].wail2 then
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].wail2, veh, Config.Sirens[profile.siren].soundset, false, 0)
+            return
+        end
+
         if Entity(veh).state.rumbler then
             PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].rumblerWail, veh, Config.Sirens[profile.siren].secondarySoundset, false, 0)
         else
@@ -796,7 +801,7 @@ stateBagWrapper('sirenMode', function(veh, soundMode)
         if Entity(veh).state.rumbler then
             PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].rumblerFourth, veh, Config.Sirens[profile.siren].secondarySoundset, false, 0)
         else
-            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].fifthTone, veh, soundset, false, 0)
+            PlaySoundFromEntity(soundId, Config.Sirens[profile.siren].fourthTone, veh, soundset, false, 0)
         end
     elseif soundMode == 6 then
         if Entity(veh).state.rumbler then
