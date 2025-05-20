@@ -74,10 +74,10 @@ end
 
 function isVehAllowed(indicators)
     if indicators then
-        return cache.seat == -1 and not IsPedInAnyHeli(cache.ped) and not IsPedInAnyPlane(cache.ped)
+        return (cache.seat == -1 or cache.seat == 0) and not IsPedInAnyHeli(cache.ped) and not IsPedInAnyPlane(cache.ped)
     end
 
-    return cache.seat == -1 and GetVehicleClass(cache.vehicle) == 18
+    return (cache.seat == -1 or cache.seat == 0) and GetVehicleClass(cache.vehicle) == 18
         and not IsPedInAnyHeli(cache.vehicle)
         and not IsPedInAnyPlane(cache.vehicle)
         and getVehicleProfile(GetEntityModel(cache.vehicle))
@@ -103,12 +103,6 @@ CreateThread(function()
             end
         end
 
-        local vehicles = GetGamePool('CVehicle')
-
-        for i = 1, #vehicles do
-            SetVehicleAutoRepairDisabled(vehicles[i], true)
-        end
-
         Wait(1000)
     end
 end)
@@ -117,8 +111,10 @@ CreateThread(function()
     while true do
         DistantCopCarSirens(false)
 
-        if cache.vehicle and GetVehicleClass(cache.vehicle) == 18 then
-            SetVehicleHasMutedSirens(cache.vehicle, true)
+        local vehiclePool = GetGamePool('CVehicle')
+
+        for i = 1, #vehiclePool do
+            SetVehicleHasMutedSirens(vehiclePool[i], true)
         end
 
         Wait(0)
@@ -204,8 +200,8 @@ CreateThread(function()
 end)
 
 lib.onCache('seat', function(seat)
-    if seat ~= -1 then
-        if cache.seat == -1 then
+    if seat ~= -1 and seat ~= 0 then
+        if cache.seat == -1 or cache.seat == 0 then
             SendNUIMessage({
                 _type = 'hud',
                 item = 'sirenbox',
@@ -311,7 +307,7 @@ lib.onCache('seat', function(seat)
 
         ::skip::
 
-        while cache.seat == -1 and isVehAllowed(false) do
+        while (cache.seat == -1 or cache.seat == 0) and isVehAllowed(false) do
             DisableControlAction(0, 80, true) -- R
             DisableControlAction(0, 81, true) -- .
             DisableControlAction(0, 82, true) -- ,
@@ -326,7 +322,7 @@ lib.onCache('seat', function(seat)
 end)
 
 lib.onCache('vehicle', function(value)
-    if cache.seat ~= -1 then return end
+    if cache.seat ~= -1 and cache.seat ~= 0 then return end
 
     if value then
         SetTimeout(0, function()
@@ -449,7 +445,7 @@ lib.onCache('vehicle', function(value)
                 end
             end
 
-            while cache.seat == -1 and isVehAllowed(false) do
+            while (cache.seat == -1 or cache.seat == 0) and isVehAllowed(false) do
                 DisableControlAction(0, 80, true) -- R
                 DisableControlAction(0, 81, true) -- .
                 DisableControlAction(0, 82, true) -- ,
@@ -1090,16 +1086,12 @@ lib.addKeybind({
 
 local function applyStageExtras(vehicle, extrasToDisable, extrasToEnable)
     if extrasToDisable and extrasToEnable then
-        SetVehicleAutoRepairDisabled(vehicle, true)
-
         for _, extra in ipairs(extrasToDisable) do
             SetVehicleExtra(vehicle, extra, 1)
         end
         for _, extra in ipairs(extrasToEnable) do
             SetVehicleExtra(vehicle, extra, 0)
         end
-
-        SetVehicleAutoRepairDisabled(vehicle, false)
     end
 end
 

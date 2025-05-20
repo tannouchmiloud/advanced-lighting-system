@@ -39,16 +39,16 @@ lib.addKeybind({
             SetVehicleExtra(cache.vehicle, profile.stage3Extras[i], true)
         end
 
-        for i = 1, #profile.parkModeExtras do
+        for i = 1, #profile.parkConfig.parkModeExtras do
             SetVehicleExtra(cache.vehicle, profile.parkModeExtras[i], true)
         end
 
-        for i = 1, #profile.dayParkModeExtras do
-            SetVehicleExtra(cache.vehicle, profile.dayParkModeExtras[i], true)
+        for i = 1, #profile.parkConfig.dayParkModeExtras do
+            SetVehicleExtra(cache.vehicle, profile.parkConfig.dayParkModeExtras[i], true)
         end
 
-        for i = 1, #profile.nightParkModeExtras do
-            SetVehicleExtra(cache.vehicle, profile.nightParkModeExtras[i], true)
+        for i = 1, #profile.parkConfig.nightParkModeExtras do
+            SetVehicleExtra(cache.vehicle, profile.parkConfig.nightParkModeExtras[i], true)
         end
 
         if state.stage > 0 and state.cruise then

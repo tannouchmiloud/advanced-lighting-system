@@ -1,3 +1,12 @@
+--[[
+    Copyright (C) 2024 Lucas Anderson. All rights reserved.
+
+    This source code is licensed under the GNU General Public License, version 3 (GPLv3),
+    as published by the Free Software Foundation, or (at your option) any later version.
+
+    A copy of the license can be found in the LICENSE file provided with this script.
+]]
+
 local Config = require 'Config'
 
 if not Config.automaticParkModePlugin then return end

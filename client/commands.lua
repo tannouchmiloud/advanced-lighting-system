@@ -112,7 +112,6 @@ end)
 
 RegisterNUICallback('setHudPosition', function(data, cb)
     SetResourceKvp(('%s_%s_hud_position'):format(Config.storageSavePrefix, currentSirenboxUi), json.encode(data))
-    notify(('HUD position saved and set to %s, %s.'):format(data.left, data.top))
 end)
 
 RegisterNUICallback('receiveHudState', function(data, cb)
