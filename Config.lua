@@ -147,7 +147,7 @@ return {
                 driveModeExtras = {3, 4, 5}, -- Drive mode extras that will be disabled/enabled when going in/out of park mode
                 dayParkModeExtras = {7, 8, 9}, -- Extras to enable in day park mode
                 nightParkModeExtras = {10}, -- Extras to enable in night park mode
-                carsToSyncWith = {`gpd2`} -- (STILL TESTING THIS FEATURE, DONT ADVISE USE ON PROD SERVERS YET) Vehicles that will sync park modes with this vehicle when they're close enough
+                carsToSyncWith = {`gpd2`} -- Vehicles that will sync park modes with this vehicle when they're close enough
             },
             cruiseConfig = {
                 useCruiseLights = true, -- Enable/disable cruise lights

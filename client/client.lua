@@ -124,7 +124,7 @@ end)
 CreateThread(function()
     while true do
         if isVehAllowed(false) then
-            local hudHidden = IsHudHidden() or IsPauseMenuActive() or IsWarningMessageActive()
+            local hudHidden = IsPauseMenuActive() or IsWarningMessageActive()
             local sirenboxEnabled = GetResourceKvpInt(('%s_%s_hud_enabled'):format(Config.storageSavePrefix, currentSirenboxUi))
 
             if sirenboxEnabled == 2 or sirenboxEnabled == 0 then

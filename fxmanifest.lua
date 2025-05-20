@@ -15,9 +15,7 @@ dependencies {
 ui_page 'ui/html/index.html'
 
 shared_script '@ox_lib/init.lua'
-
 client_script 'client/**.lua'
-
 server_script 'server/*.lua'
 
 files {
@@ -28,11 +26,6 @@ files {
 
 data_file 'AUDIO_WAVEPACK' 'audio/sfx/dlc_siren_controller_sirens'
 data_file 'AUDIO_SOUNDDATA' 'audio/data/siren_controller_sirens.dat'
-
-escrow_ignore {
-    'Config.lua',
-    'client/helptext.lua'
-}
 
 provide {
     'ulc',
