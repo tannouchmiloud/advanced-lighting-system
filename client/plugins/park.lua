@@ -23,7 +23,7 @@ local function doChecks()
     if Config.checkDoors then
         local numberOfDoors = GetNumberOfVehicleDoors(vehicle)
         for i = 0, numberOfDoors - 1 do
-            if GetVehicleDoorAngleRatio(vehicle, i) > 0.0 then
+            if i ~= 5 and GetVehicleDoorAngleRatio(vehicle, i) > 0.0 then
                 areDoorsOpen = true
                 break
             end

@@ -10,19 +10,19 @@ local function handleReverseExtras()
     if not profile or not profile.reverseConfig then return end
 
     if GetVehicleCurrentGear(vehicle) == 0 then
-        for i = 1, #profile.reverseConfig.reverseExtras do
+        for i = 1, #profile.reverseConfig.reverseExtras.enable do
             SetVehicleExtra(vehicle, profile.reverseConfig.reverseExtras.enable[i], false)
         end
 
-        for i = 1, #profile.reverseConfig.reverseExtras do
+        for i = 1, #profile.reverseConfig.reverseExtras.disable do
             SetVehicleExtra(vehicle, profile.reverseConfig.reverseExtras.disable[i], true)
         end
     else
-        for i = 1, #profile.reverseConfig.reverseExtras do
+        for i = 1, #profile.reverseConfig.reverseExtras.enable do
             SetVehicleExtra(vehicle, profile.reverseConfig.reverseExtras.enable[i], true)
         end
 
-        for i = 1, #profile.reverseConfig.reverseExtras do
+        for i = 1, #profile.reverseConfig.reverseExtras.disable do
             SetVehicleExtra(vehicle, profile.reverseConfig.reverseExtras.disable[i], true)
         end
     end

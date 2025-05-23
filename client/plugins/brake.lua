@@ -9,25 +9,32 @@ local function handleBrakeExtras()
     local profile = getVehicleProfile(GetEntityModel(vehicle))
     if not profile or not profile.brakeConfig then return end
 
-    if GetVehicleCurrentGear(vehicle) == 0 then return end
+    if GetVehicleCurrentGear(vehicle) == 0 then
+        goto skip
+    end
 
     if IsControlPressed(0, 76) or IsControlPressed(0, 72) then
-        for i = 1, #profile.brakeConfig.brakeExtras do
+        for i = 1, #profile.brakeConfig.brakeExtras.enable do
             SetVehicleExtra(vehicle, profile.brakeConfig.brakeExtras.enable[i], false)
         end
 
-        for i = 1, #profile.brakeConfig.brakeExtras do
+        for i = 1, #profile.brakeConfig.brakeExtras.disable do
             SetVehicleExtra(vehicle, profile.brakeConfig.brakeExtras.disable[i], true)
-        end
-    else
-        for i = 1, #profile.brakeConfig.brakeExtras do
-            SetVehicleExtra(vehicle, profile.brakeConfig.brakeExtras.enable[i], true)
         end
 
-        for i = 1, #profile.brakeConfig.brakeExtras do
-            SetVehicleExtra(vehicle, profile.brakeConfig.brakeExtras.disable[i], true)
-        end
+        goto continue
     end
+
+    :: skip ::
+    for i = 1, #profile.brakeConfig.brakeExtras.enable do
+        SetVehicleExtra(vehicle, profile.brakeConfig.brakeExtras.enable[i], true)
+    end
+
+    for i = 1, #profile.brakeConfig.brakeExtras.disable do
+        SetVehicleExtra(vehicle, profile.brakeConfig.brakeExtras.disable[i], true)
+    end
+
+    :: continue ::
 end
 
 CreateThread(function()

@@ -27,10 +27,7 @@ local function matchesWildcard(profile, gameName)
         return false
     end
 
-    -- Escape special characters except for #
     profile = profile:gsub('([%^%$%(%)%%%.%[%]%*%+%-%?])', '%%%1')
-
-    -- Replace # with a pattern that matches 1 or more digits (%%d+ to escape the %)
     profile = profile:gsub('#', '%%d+')
 
     return gameName:match(('^%s$'):format(profile)) ~= nil
@@ -39,19 +36,16 @@ end
 function getVehicleProfile(gameName)
     local modelName = GetDisplayNameFromVehicleModel(gameName)
 
-    -- First check for an exact match
     if Config.EquipmentSetups[modelName] or Config.EquipmentSetups[gameName] then
         return Config.EquipmentSetups[modelName] or Config.EquipmentSetups[gameName]
     end
 
-    -- Then check for wildcard matches
     for profile, setup in pairs(Config.EquipmentSetups) do
         if matchesWildcard(profile, modelName) then
             return setup
         end
     end
 
-    -- If no match, it's a civilian vehicle
     return false
 end
 
@@ -64,7 +58,9 @@ local function mergeExtras(t1, t2)
 end
 
 local function releaseSound(veh, soundId, forced)
-    if forced and (DoesEntityExist(veh) and not IsEntityDead(veh)) then return false end
+    if forced and (DoesEntityExist(veh) and not IsEntityDead(veh)) then
+        return false
+    end
 
     StopSound(soundId)
     ReleaseSoundId(soundId)
@@ -121,69 +117,74 @@ CreateThread(function()
     end
 end)
 
+local HUD_ENABLED = 2
+local HUD_DEFAULT = 0
+
+local function updateSirenboxHud(standby, state)
+    SendNUIMessage({
+        _type = 'hud',
+        item = 'sirenbox',
+        standby = standby,
+        state = state
+    })
+end
+
 CreateThread(function()
     while true do
         if isVehAllowed(false) then
             local hudHidden = IsPauseMenuActive() or IsWarningMessageActive()
             local sirenboxEnabled = GetResourceKvpInt(('%s_%s_hud_enabled'):format(Config.storageSavePrefix, currentSirenboxUi))
 
-            if sirenboxEnabled == 2 or sirenboxEnabled == 0 then
+            if (sirenboxEnabled == HUD_ENABLED or sirenboxEnabled == HUD_DEFAULT) then
                 if hudHidden ~= hudTempHidden then
                     hudTempHidden = hudHidden
-                    SendNUIMessage({
-                        _type = 'hud',
-                        item = 'sirenbox',
-                        standby = GetIsVehicleEngineRunning(cache.vehicle),
-                        state = not hudHidden
-                    })
+                    updateSirenboxHud(GetIsVehicleEngineRunning(cache.vehicle), not hudHidden)
                 end
             end
 
-            if not hudHidden and sirenboxEnabled == 2 or sirenboxEnabled == 0 then
+            if not hudHidden and (sirenboxEnabled == HUD_ENABLED or sirenboxEnabled == HUD_DEFAULT) then
                 if currentSirenboxUi == 'smart-controller-siren-box' or currentSirenboxUi == 'whelen-handheld-siren-box' then
-                    if backlightEnabled ~= GetIsVehicleEngineRunning(cache.vehicle) then
-                        backlightEnabled = not backlightEnabled
-                        SendNUIMessage({
-                            _type = 'hud',
-                            item = 'sirenbox',
-                            standby = backlightEnabled,
-                            state = true
-                        })
+                    local engineRunning = GetIsVehicleEngineRunning(cache.vehicle)
+                    if backlightEnabled ~= engineRunning then
+                        backlightEnabled = engineRunning
+                        updateSirenboxHud(backlightEnabled, true)
                     end
                 end
             end
         end
-
         Wait(500)
     end
 end)
+
+local function resetIndicator(vehicle, side)
+    PlaySoundFrontend(-1, 'NAV_UP_DOWN', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
+    SetVehicleIndicatorLights(vehicle, side, false)
+    Entity(vehicle).state:set(side == 1 and 'indicatorL' or 'indicatorR', false, true)
+end
+
+local INDICATOR_SPEED_THRESHOLD = 6 -- mph
+local INDICATOR_SIDE_LEFT = 1
+local INDICATOR_SIDE_RIGHT = 0
 
 CreateThread(function()
     while true do
         if indicatorTimerActive then
             local vehicle = cache.vehicle
-
             if vehicle then
-                local speed = GetEntitySpeed(vehicle) * 2.236936
-
-                if speed < 6 then
+                local speed = GetEntitySpeed(vehicle) * 2.236936 -- m/s to mph
+                if speed < INDICATOR_SPEED_THRESHOLD then
                     indicatorTimerCount = 0
                 else
                     if indicatorTimerCount > indicatorTimerDelay then
                         indicatorTimerCount = 0
                         indicatorTimerActive = false
-
                         if indicatorL then
                             indicatorL = false
-                            PlaySoundFrontend(-1, 'NAV_UP_DOWN', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
-                            SetVehicleIndicatorLights(vehicle, 1, indicatorL)
-                            Entity(vehicle).state:set('indicatorL', indicatorL, true)
+                            resetIndicator(vehicle, INDICATOR_SIDE_LEFT)
                         end
                         if indicatorR then
                             indicatorR = false
-                            PlaySoundFrontend(-1, 'NAV_UP_DOWN', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
-                            SetVehicleIndicatorLights(vehicle, 0, indicatorR)
-                            Entity(vehicle).state:set('indicatorR', indicatorR, true)
+                            resetIndicator(vehicle, INDICATOR_SIDE_RIGHT)
                         end
                     else
                         indicatorTimerCount += 1
@@ -194,7 +195,6 @@ CreateThread(function()
                 indicatorTimerCount = 0
             end
         end
-
         Wait(0)
     end
 end)
@@ -653,6 +653,27 @@ function getKeyLabel(commandHash)
     return specialKeyCodes[key] or 'unknown'
 end
 
+-- Utility functions to reduce repetition
+local function sendHud(item, state)
+    SendNUIMessage({ _type = 'hud', item = item, state = state })
+end
+
+local function sendAudio(file, volume)
+    SendNUIMessage({ _type = 'audio', file = file, volume = volume })
+end
+
+local function checkVehicleState(requireIndicators)
+    if not isVehAllowed(requireIndicators) then return false end
+    local state = Entity(cache.vehicle).state
+    if not state.stateEnsured then return false end
+    if state.keyLock then
+        sendAudio('Locked_Press', 0.2)
+        notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
+        return false
+    end
+    return state
+end
+
 lib.addKeybind({
     name = 'airhorn',
     description = 'Airhorn',
@@ -666,11 +687,7 @@ lib.addKeybind({
         if not state.stateEnsured then return end
 
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
             return
@@ -681,17 +698,8 @@ lib.addKeybind({
             state:set('sirenMode', 0, true)
         end
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].pressSound,
-            volume = 0.7
-        })
-
-        SendNUIMessage({
-            _type  = 'hud',
-            item = 'airhorn',
-            state   = true,
-        })
+        sendAudio(Config.Sirens[currentSiren].pressSound, 0.7)
+        sendHud('airhorn', true)
 
         state:set('horn', true, true)
     end,
@@ -709,27 +717,28 @@ lib.addKeybind({
             end
         end)
 
-        SendNUIMessage({
-            _type  = 'hud',
-            item = 'airhorn',
-            state   = false,
-        })
+        sendHud('airhorn', false)
     end
 })
 
 stateBagWrapper('horn', function(veh, value)
     local relHornId = hornVehicles[veh]
 
-    if relHornId then
-        if releaseSound(veh, relHornId) then
+    if not value then
+        if relHornId then
+            releaseSound(veh, relHornId)
             hornVehicles[veh] = nil
+        else
+            for soundId = 0, 100 do -- 100 is a bit ambiguous, but 100 seems to be the soundId limit, so this should clear any lignering sound
+                StopSound(soundId)
+                ReleaseSoundId(soundId)
+            end
         end
     end
 
     if not value then return end
 
     local soundId = GetSoundId()
-
     hornVehicles[veh] = soundId
 
     local profile = getVehicleProfile(GetEntityModel(veh))
@@ -890,11 +899,7 @@ lib.addKeybind({
         if not state.stateEnsured then return end
 
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
             return
@@ -902,25 +907,13 @@ lib.addKeybind({
 
         local newSirenMode = state.sirenMode == 1 and 0 or 1
 
-        SendNUIMessage({
-            _type = 'hud',
-            item  = 'wail',
-            state = newSirenMode == 1,
-        })
+        sendHud('wail', newSirenMode == 1)
 
         if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
-            SendNUIMessage({
-                _type  = 'hud',
-                item = 'standby',
-                state = newSirenMode == 1,
-            })
+            sendHud('standby', newSirenMode == 1)
         end
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].upgradeSound,
-            volume = 0.5
-        })
+        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
 
         state:set('sirenMode', newSirenMode, true)
     end
@@ -938,11 +931,7 @@ lib.addKeybind({
         if not state.stateEnsured then return end
 
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
             return
@@ -950,25 +939,13 @@ lib.addKeybind({
 
         local newSirenMode = state.sirenMode == 2 and 0 or 2
 
-        SendNUIMessage({
-            _type   = 'hud',
-            item    = 'yelp',
-            state   = newSirenMode == 2,
-        })
+        sendHud('yelp', newSirenMode == 2)
 
         if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
-            SendNUIMessage({
-                _type  = 'hud',
-                item = 'standby',
-                state = newSirenMode == 2,
-            })
+            sendHud('standby', newSirenMode == 2)
         end
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].upgradeSound,
-            volume = 0.5
-        })
+        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
 
         state:set('sirenMode', newSirenMode, true)
     end
@@ -987,11 +964,7 @@ if Config.useTertiaryTone then
             if not state.stateEnsured then return end
 
             if state.keyLock then
-                SendNUIMessage({
-                    _type = 'audio',
-                    file = 'Locked_Press',
-                    volume = 0.2
-                })
+                sendAudio('Locked_Press', 0.2)
                 notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
                 return
@@ -999,25 +972,13 @@ if Config.useTertiaryTone then
 
             local newSirenMode = state.sirenMode == 3 and 0 or 3
 
-            SendNUIMessage({
-                _type   = 'hud',
-                item    = 'priority',
-                state   = newSirenMode == 3,
-            })
+            sendHud('priority', newSirenMode == 3)
 
             if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
-                SendNUIMessage({
-                    _type  = 'hud',
-                    item = 'standby',
-                    state = newSirenMode == 3,
-                })
+                sendHud('standby', newSirenMode == 3)
             end
 
-            SendNUIMessage({
-                _type  = 'audio',
-                file   = Config.Sirens[currentSiren].upgradeSound,
-                volume = 0.5
-            })
+            sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
 
             state:set('sirenMode', newSirenMode, true)
         end
@@ -1047,11 +1008,7 @@ lib.addKeybind({
 
             state:set('hazards', not state.hazards, true)
 
-            SendNUIMessage({
-                _type  = 'audio',
-                file   = ('Hazards_%s'):format(state.hazards and 'On' or 'Off'),
-                volume = 0.09
-            })
+            sendAudio(('Hazards_%s'):format(state.hazards and 'On' or 'Off'), 0.09)
         end)
     end
 })
@@ -1068,17 +1025,9 @@ lib.addKeybind({
         if not state.stateEnsured then return end
 
         state:set('keyLock', not state.keyLock, true)
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = 'Key_Lock',
-            volume = 0.25
-        })
+        sendAudio('Key_Lock', 0.25)
 
-        SendNUIMessage({
-            _type = 'hud',
-            item = 'keyLock',
-            state = state.keyLock
-        })
+        sendHud('keyLock', state.keyLock)
 
         notify(state.keyLock and 'Sirenbox locked.' or 'Sirenbox unlocked.')
     end
@@ -1136,11 +1085,7 @@ local function handleStageChange(newStage)
 
     applyStageExtras(cache.vehicle, extrasToDisable, extrasToEnable)
 
-    SendNUIMessage({
-        _type = 'hud',
-        item = 'slide',
-        stage = newStage,
-    })
+    SendNUIMessage({ _type = 'hud', item = 'slide', stage = newStage })
 
     state:set('stage', newStage, true)
 end
@@ -1154,11 +1099,7 @@ cycleStage = lib.addKeybind({
         local state = Entity(cache.vehicle).state
         if not state.stateEnsured then return end
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
             return
@@ -1183,11 +1124,7 @@ cycleStage = lib.addKeybind({
             end
         end
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = file,
-            volume = volume
-        })
+        sendAudio(file, volume)
     end
 })
 
@@ -1201,11 +1138,7 @@ lib.addKeybind({
         local state = Entity(cache.vehicle).state
         if not state.stateEnsured then return end
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
             return
         end
@@ -1213,17 +1146,8 @@ lib.addKeybind({
         previousSirenMode = state.sirenMode
         state:set('sirenMode', 4, true)
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].pressSound,
-            volume = 0.7
-        })
-
-        SendNUIMessage({
-            _type = 'hud',
-            item = 'manual',
-            state = true
-        })
+        sendAudio(Config.Sirens[currentSiren].pressSound, 0.7)
+        sendHud('manual', true)
     end,
     onReleased = function()
         if not isVehAllowed(false) then return end
@@ -1233,11 +1157,7 @@ lib.addKeybind({
             state:set('sirenMode', previousSirenMode, true)
         end
 
-        SendNUIMessage({
-            _type = 'hud',
-            item = 'manual',
-            state = false
-        })
+        sendHud('manual', false)
     end
 })
 
@@ -1256,27 +1176,14 @@ lib.addKeybind({
         if not profile.useLowFreqTones then return end
 
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
             return
         end
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].pressSound,
-            volume = 0.7
-        })
-
-        SendNUIMessage({
-            _type = 'hud',
-            item = 'rumbler',
-            state = not state.rumbler
-        })
+        sendAudio(Config.Sirens[currentSiren].pressSound, 0.7)
+        sendHud('rumbler', not state.rumbler)
 
         state:set('rumbler', not state.rumbler, true)
 
@@ -1302,11 +1209,7 @@ lib.addKeybind({
         if not state.stateEnsured then return end
 
         if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
+            sendAudio('Locked_Press', 0.2)
             notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
 
             return
@@ -1314,25 +1217,13 @@ lib.addKeybind({
 
         local newSirenMode = state.sirenMode == 5 and 0 or 5
 
-        SendNUIMessage({
-            _type   = 'hud',
-            item    = 'fourth',
-            state   = newSirenMode == 5,
-        })
+        sendHud('fourth', newSirenMode == 5)
 
         if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
-            SendNUIMessage({
-                _type  = 'hud',
-                item = 'standby',
-                state = newSirenMode == 5,
-            })
+            sendHud('standby', newSirenMode == 5)
         end
 
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].upgradeSound,
-            volume = 0.5
-        })
+        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
 
         state:set('sirenMode', newSirenMode, true)
     end
@@ -1343,45 +1234,14 @@ lib.addKeybind({
     description = 'Fifth tone',
     defaultKey = Config.Controls.fifthTone,
     onPressed = function()
-        if not isVehAllowed(false) then return end
-
-        local state = Entity(cache.vehicle).state
-
-        if not state.stateEnsured then return end
-
-        if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
-            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
-
-            return
-        end
-
+        local state = checkVehicleState(false)
+        if not state then return end
         local newSirenMode = state.sirenMode == 6 and 0 or 6
-
-        SendNUIMessage({
-            _type   = 'hud',
-            item    = 'fifth',
-            state   = newSirenMode == 6,
-        })
-
+        sendHud('fifth', newSirenMode == 6)
         if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
-            SendNUIMessage({
-                _type  = 'hud',
-                item = 'standby',
-                state = newSirenMode == 6,
-            })
+            sendHud('standby', newSirenMode == 6)
         end
-
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].upgradeSound,
-            volume = 0.5
-        })
-
+        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
         state:set('sirenMode', newSirenMode, true)
     end
 })
@@ -1391,48 +1251,195 @@ lib.addKeybind({
     description = 'Sixth tone',
     defaultKey = Config.Controls.sixthTone,
     onPressed = function()
-        if not isVehAllowed(false) then return end
-
-        local state = Entity(cache.vehicle).state
-
-        if not state.stateEnsured then return end
-
-        if state.keyLock then
-            SendNUIMessage({
-                _type = 'audio',
-                file = 'Locked_Press',
-                volume = 0.2
-            })
-            notify(('~o~Reminder~s~: Sirenbox is locked. Press %s to unlock.'):format(getKeyLabel(`+keyLock`)))
-
-            return
-        end
-
+        local state = checkVehicleState(false)
+        if not state then return end
         local newSirenMode = state.sirenMode == 7 and 0 or 7
-
-        SendNUIMessage({
-            _type   = 'hud',
-            item    = 'sixth',
-            state   = newSirenMode == 7,
-        })
-
+        sendHud('sixth', newSirenMode == 7)
         if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
-            SendNUIMessage({
-                _type  = 'hud',
-                item = 'standby',
-                state = newSirenMode == 7,
-            })
+            sendHud('standby', newSirenMode == 7)
         end
-
-        SendNUIMessage({
-            _type  = 'audio',
-            file   = Config.Sirens[currentSiren].upgradeSound,
-            volume = 0.5
-        })
-
+        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
         state:set('sirenMode', newSirenMode, true)
     end
 })
+
+local function isController()
+    return not IsUsingKeyboard(0)
+end
+
+local CONTROLLER = {
+    DPAD_LEFT = 174,   -- D-Pad Left
+    DPAD_DOWN = 173,   -- D-Pad Down
+    B = 194,           -- B button
+    LSTICK = 196,      -- Left Stick Press
+}
+
+local function addControllerBind(_, control, action)
+    CreateThread(function()
+        while true do
+            if isController() and IsControlJustPressed(0, control) and isVehAllowed(false) then
+                action()
+            end
+            Wait(0)
+        end
+    end)
+end
+
+-- Stage lights: D-Pad Left
+addControllerBind('controller_stage_lights', CONTROLLER.DPAD_LEFT, function()
+    local state = Entity(cache.vehicle).state
+    if not state.stateEnsured or state.keyLock then return end
+    local previousStage = state.stage
+    local newStage = previousStage == 3 and 0 or previousStage + 1
+    handleStageChange(newStage)
+    local file = Config.Sirens[currentSiren].onSound
+    local volume = 0.4
+    if newStage == 0 then
+        file = Config.Sirens[currentSiren].offSound
+        if currentSirenboxUi == 'smart-controller-siren-box' or currentSirenboxUi == 'code3-z3-siren-box' then
+            file = Config.Sirens[currentSiren].stage3OffSound
+            volume = 0.15
+        end
+    end
+    sendAudio(file, volume)
+end)
+
+-- Wail: D-Pad Down (only way to turn siren on/off)
+addControllerBind('controller_wail', CONTROLLER.DPAD_DOWN, function()
+    local state = Entity(cache.vehicle).state
+    if not state.stateEnsured or state.keyLock then return end
+    if state.sirenMode == 0 then
+        -- Siren is off, turn on wail
+        sendHud('wail', true)
+        if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
+            sendHud('standby', true)
+        end
+        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
+        state:set('sirenMode', 1, true)
+    else
+        -- Siren is on, turn off
+        sendHud('wail', false)
+        sendHud('yelp', false)
+        sendHud('priority', false)
+        sendHud('manual', false)
+        sendHud('standby', false)
+        sendAudio(Config.Sirens[currentSiren].downgradeSound or Config.Sirens[currentSiren].offSound, 0.5)
+        state:set('sirenMode', 0, true)
+    end
+end)
+
+-- Siren Cycle: B
+CreateThread(function()
+    local holdStart = 0
+    local manualActive = false
+    local tapThreshold = 200 -- ms
+    while true do
+        if isController() and isVehAllowed(false) then
+            if IsControlJustPressed(0, CONTROLLER.B) then
+                holdStart = GetGameTimer()
+                manualActive = false
+            end
+            if IsControlPressed(0, CONTROLLER.B) then
+                if not manualActive and (GetGameTimer() - holdStart) >= tapThreshold then
+                    -- Hold: manual siren
+                    local state = Entity(cache.vehicle).state
+                    if not state.stateEnsured or state.keyLock then goto skip end
+                    previousSirenMode = state.sirenMode
+                    state:set('sirenMode', 4, true)
+                    sendAudio(Config.Sirens[currentSiren].pressSound, 0.7)
+                    sendHud('manual', true)
+                    manualActive = true
+                end
+            else
+                if holdStart > 0 then
+                    local elapsed = GetGameTimer() - holdStart
+                    if elapsed < tapThreshold then
+                        -- Tap: cycle siren modes (only if siren is on)
+                        local state = Entity(cache.vehicle).state
+                        if not state.stateEnsured or state.keyLock or state.sirenMode == 0 then goto skip end
+                        local nextMode = 1
+                        if state.sirenMode == 1 then
+                            nextMode = 2
+                        elseif state.sirenMode == 2 then
+                            nextMode = Config.useTertiaryTone and 3 or 1
+                        elseif state.sirenMode == 3 then
+                            nextMode = 1
+                        elseif state.sirenMode == 4 then
+                            nextMode = 1
+                        else
+                            nextMode = 1
+                        end
+                        sendHud('wail', nextMode == 1)
+                        sendHud('yelp', nextMode == 2)
+                        if Config.useTertiaryTone then
+                            sendHud('priority', nextMode == 3)
+                        end
+                        if currentSirenboxUi == 'smart-controller-siren-box' and GetIsVehicleEngineRunning(cache.vehicle) then
+                            sendHud('standby', nextMode == 1 or nextMode == 2 or nextMode == 3)
+                        end
+                        sendAudio(Config.Sirens[currentSiren].upgradeSound, 0.5)
+                        state:set('sirenMode', nextMode, true)
+                    elseif manualActive then
+                        -- Release after hold: stop manual siren
+                        local state = Entity(cache.vehicle).state
+                        sendHud('manual', false)
+                        if previousSirenMode ~= 4 then
+                            state:set('sirenMode', previousSirenMode, true)
+                        end
+                        manualActive = false
+                    end
+                    holdStart = 0
+                end
+            end
+        else
+            holdStart = 0
+            manualActive = false
+        end
+        ::skip::
+        Wait(0)
+    end
+end)
+
+-- AIRHORN
+CreateThread(function()
+    local airhornActive = false
+    while true do
+        if isController() and isVehAllowed(false) then
+            if IsDisabledControlPressed(0, 86) then
+                if not airhornActive then
+                    local profile = getVehicleProfile(GetEntityModel(cache.vehicle))
+                    if profile then
+                        local state = Entity(cache.vehicle).state
+                        if state.stateEnsured and not state.keyLock then
+                            if state.sirenMode > 0 then
+                                restoreSiren = state.sirenMode
+                                state:set('sirenMode', 0, true)
+                            end
+                            sendAudio(Config.Sirens[currentSiren].pressSound, 0.7)
+                            sendHud('airhorn', true)
+                            state:set('horn', true, true)
+                            airhornActive = true
+                        end
+                    end
+                end
+            else
+                if airhornActive then
+                    local state = Entity(cache.vehicle).state
+                    state:set('horn', false, true)
+                    if restoreSiren > 0 then
+                        state:set('sirenMode', restoreSiren, true)
+                        restoreSiren = 0
+                    end
+                    sendHud('airhorn', false)
+                    airhornActive = false
+                end
+            end
+        else
+            airhornActive = false
+        end
+        Wait(0)
+    end
+end)
 
 AddEventHandler('onResourceStop', function(resourceName)
     if cache.resource ~= resourceName then return end
