@@ -39,7 +39,7 @@ local function vehicleDrive(forced)
     if not state.stateEnsured or not doChecks() then return end
 
     local profile = getVehicleProfile(GetEntityModel(cache.vehicle))
-    if not profile or not profile.parkConfig or not profile.parkConfig.useParkMode or not profile.parkConfig.useTimeBasedParkModes then return end
+    if not profile or not profile.parkConfig or not profile.parkConfig.useParkMode then return end
 
     if state.lightsOn or forced then
         if profile.parkConfig.useTimeBasedParkModes then
@@ -76,7 +76,7 @@ local function parkMode()
     if not state.stateEnsured or not doChecks() then return end
 
     local profile = getVehicleProfile(GetEntityModel(vehicle))
-    if not profile or not profile.parkConfig or not profile.parkConfig.useParkMode or not profile.parkConfig.useTimeBasedParkModes then return end
+    if not profile or not profile.parkConfig or not profile.parkConfig.useParkMode then return end
 
     if state.lightsOn and state.stage == 3 or forced then
         SendNUIMessage({ _type = 'hud', item = 'park', state = true })
@@ -90,25 +90,37 @@ local function parkMode()
         if profile.parkConfig.useTimeBasedParkModes then
             local _, lightsOn, highbeams = GetVehicleLightsState(vehicle)
 
+            -- Build lookups so shared extras (in both lists) are never disabled
+            local dayExtrasLookup = {}
+            for _, e in ipairs(profile.parkConfig.dayParkModeExtras) do
+                dayExtrasLookup[e] = true
+            end
+            local nightExtrasLookup = {}
+            for _, e in ipairs(profile.parkConfig.nightParkModeExtras) do
+                nightExtrasLookup[e] = true
+            end
+
             if lightsOn or highbeams then
+                -- Night: enable night extras, disable day-only extras (not shared with night)
                 for i = 1, #profile.parkConfig.nightParkModeExtras do
                     SetVehicleExtra(vehicle, profile.parkConfig.nightParkModeExtras[i], false)
                 end
-
                 for i = 1, #profile.parkConfig.dayParkModeExtras do
-                    SetVehicleExtra(vehicle, profile.parkConfig.dayParkModeExtras[i], true)
+                    if not nightExtrasLookup[profile.parkConfig.dayParkModeExtras[i]] then
+                        SetVehicleExtra(vehicle, profile.parkConfig.dayParkModeExtras[i], true)
+                    end
                 end
-
                 nightPark = true
             else
+                -- Day: enable day extras, disable night-only extras (not shared with day)
                 for i = 1, #profile.parkConfig.dayParkModeExtras do
                     SetVehicleExtra(vehicle, profile.parkConfig.dayParkModeExtras[i], false)
                 end
-
                 for i = 1, #profile.parkConfig.nightParkModeExtras do
-                    SetVehicleExtra(vehicle, profile.parkConfig.nightParkModeExtras[i], true)
+                    if not dayExtrasLookup[profile.parkConfig.nightParkModeExtras[i]] then
+                        SetVehicleExtra(vehicle, profile.parkConfig.nightParkModeExtras[i], true)
+                    end
                 end
-
                 dayPark = true
             end
         else

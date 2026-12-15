@@ -7,6 +7,8 @@ lib.addKeybind({
     description = 'Cruise lights',
     defaultKey = Config.Controls.cruise,
     onPressed = function()
+        if not cache.vehicle then return end
+
         local state = Entity(cache.vehicle).state
         if not state.stateEnsured then return end
         local profile = getVehicleProfile(GetEntityModel(cache.vehicle))

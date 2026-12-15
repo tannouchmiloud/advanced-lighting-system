@@ -15,7 +15,12 @@ dependencies {
 ui_page 'ui/html/index.html'
 
 shared_script '@ox_lib/init.lua'
-client_script 'client/**.lua'
+client_scripts {
+    'client/client.lua',
+    'client/commands.lua',
+    'client/helptext.lua',
+    'client/plugins/*.lua'
+}
 server_script 'server/*.lua'
 
 files {

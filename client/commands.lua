@@ -21,10 +21,15 @@ CreateThread(function()
         SendNUIMessage({ _type = 'setHudPosition', hud = k, position = position})
     end
 
+    -- Noclip perf 2026-11-16 (b): was a NUI message + NUI callback round trip EVERY second for everyone,
+    -- even on foot (= the regular spikes in resmon). Only asked while sitting in a vehicle now.
     while true do
-        SendNUIMessage({ _type = 'getHudState'})
-
-        Wait(1000)
+        if cache.vehicle then
+            SendNUIMessage({ _type = 'getHudState'})
+            Wait(1000)
+        else
+            Wait(1500)
+        end
     end
 end)
 
@@ -35,11 +40,9 @@ RegisterCommand('resethudposition', function()
     end
 
     SendNUIMessage({ _type = 'resetHudPosition' })
-    SetResourceKvp(('%s_%s_hud_position'):format(Config.storageSavePrefix, currentSirenboxUi), json.encode({ left = Config.SirenPositions[currentSirenboxUi].position.left, top = Config.SirenPositions[currentSirenboxUi].position.top }))
+    SetResourceKvp(('%s_%s_hud_position'):format(Config.storageSavePrefix, currentSirenboxUi), json.encode(Config.SirenPositions[currentSirenboxUi].position))
 
-    local leftPosition = Config.SirenPositions[currentSirenboxUi].position.left
-    local topPosition = Config.SirenPositions[currentSirenboxUi].position.top
-    notify(('HUD position saved and reset.'):format(leftPosition, topPosition))
+    notify('HUD position saved and reset.')
 end, false)
 
 RegisterCommand('movemode', function()
@@ -105,15 +108,19 @@ RegisterCommand('togglehud', function()
     SetResourceKvpInt(('%s_%s_hud_enabled'):format(Config.storageSavePrefix, currentSirenboxUi), not hudShown and 2 or 1)
 end, false)
 
+-- Noclip 2026-11-16 (b): the callbacks never answered (cb) -> every request stayed open in the NUI.
 RegisterNUICallback('setMoveState', function(state, cb)
     SetNuiFocus(state, state)
     focus = state
+    cb('ok')
 end)
 
 RegisterNUICallback('setHudPosition', function(data, cb)
     SetResourceKvp(('%s_%s_hud_position'):format(Config.storageSavePrefix, currentSirenboxUi), json.encode(data))
+    cb('ok')
 end)
 
 RegisterNUICallback('receiveHudState', function(data, cb)
     hudShown = data.state
+    cb('ok')
 end)

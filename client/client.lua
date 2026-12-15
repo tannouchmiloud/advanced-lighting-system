@@ -4,6 +4,12 @@ local Config = require 'Config'
 local sirenVehicles = {}
 local hornVehicles = {}
 
+-- Debounce guards to prevent stuck sounds from button spamming
+local sirenDebounce = false
+local hornDebounce = false
+local rumblerDebounce = false
+local DEBOUNCE_MS = 150
+
 local indicatorL, indicatorR
 local indicatorTimerActive
 local indicatorTimerCount = 0
@@ -33,16 +39,59 @@ local function matchesWildcard(profile, gameName)
     return gameName:match(('^%s$'):format(profile)) ~= nil
 end
 
-function getVehicleProfile(gameName)
-    local modelName = GetDisplayNameFromVehicleModel(gameName)
+-- Precompute the joaat hash of every literal (non-wildcard) EquipmentSetups
+-- key once, instead of re-hashing on every getVehicleProfile() call. This is
+-- what actually lets pack vehicles be matched: GetDisplayNameFromVehicleModel
+-- often returns a generic label (e.g. "POLICE") for addon/pack vehicles
+-- instead of their real spawn name, so we hash each config key ourselves
+-- and compare it directly against the vehicle's model hash.
+local equipmentSetupsByHash = {}
+for profile, setup in pairs(Config.EquipmentSetups) do
+    if type(profile) == 'string' and not profile:find('#', 1, true) then
+        equipmentSetupsByHash[GetHashKey(profile)] = setup
+    end
+end
 
+-- Noclip perf 2026-11-16: the answer per model is remembered. Before, every call ran GetDisplayNameFromVehicleModel
+-- + 2 gsub + a pattern match for EVERY profile of the config, for every car around you, twice a second.
+local profileCache = {}
+local findVehicleProfile
+function getVehicleProfile(gameName)
+    if gameName == nil then return false end
+    local p = profileCache[gameName]
+    if p == nil then
+        p = findVehicleProfile(gameName) or false
+        profileCache[gameName] = p
+    end
+    return p
+end
+
+findVehicleProfile = function(gameName)
+    local modelName = GetDisplayNameFromVehicleModel(gameName)
+    local modelNameLower = type(modelName) == 'string' and modelName:lower() or ''
+
+    -- Direct lookup by display name or raw hash
     if Config.EquipmentSetups[modelName] or Config.EquipmentSetups[gameName] then
         return Config.EquipmentSetups[modelName] or Config.EquipmentSetups[gameName]
     end
 
+    -- Direct lookup by the vehicle's actual model hash.
+    -- This is the pack-vehicle fallback: it works no matter what
+    -- GetDisplayNameFromVehicleModel reports.
+    if equipmentSetupsByHash[gameName] then
+        return equipmentSetupsByHash[gameName]
+    end
+
     for profile, setup in pairs(Config.EquipmentSetups) do
-        if matchesWildcard(profile, modelName) then
-            return setup
+        if type(profile) == 'string' then
+            -- Wildcard match against display name (existing behaviour)
+            if matchesWildcard(profile, modelName) then
+                return setup
+            end
+            -- Case-insensitive fallback against display name
+            if profile:lower() == modelNameLower then
+                return setup
+            end
         end
     end
 
@@ -104,16 +153,34 @@ CreateThread(function()
 end)
 
 CreateThread(function()
+    -- Noclip perf 2026-11-16 (b): each car is checked ONCE (remembered in `seen`), not every car of the
+    -- pool twice a second. The list is cleared every 15 s (game re-uses vehicle handles). The 'lightsOn'
+    -- state bag handler below still mutes a car the moment its lights go on.
+    local seen = {}
+    local nextReset = 0
     while true do
         DistantCopCarSirens(false)
+
+        local now = GetGameTimer()
+        if now > nextReset then
+            seen = {}
+            nextReset = now + 15000
+        end
 
         local vehiclePool = GetGamePool('CVehicle')
 
         for i = 1, #vehiclePool do
-            SetVehicleHasMutedSirens(vehiclePool[i], true)
+            local veh = vehiclePool[i]
+            if not seen[veh] then
+                seen[veh] = true
+                -- Noclip 2026-11-16: only mute the cars this script plays the siren for (police 'leg*' cars).
+                if getVehicleProfile(GetEntityModel(veh)) then
+                    SetVehicleHasMutedSirens(veh, true)
+                end
+            end
         end
 
-        Wait(0)
+        Wait(cache.vehicle and 500 or 1000)
     end
 end)
 
@@ -195,7 +262,7 @@ CreateThread(function()
                 indicatorTimerCount = 0
             end
         end
-        Wait(0)
+        Wait(indicatorTimerActive and 0 or 250) -- PERF: idle when no indicator timer is running
     end
 end)
 
@@ -217,28 +284,6 @@ lib.onCache('seat', function(seat)
 
     if not Entity(cache.vehicle).state.stateEnsured then
         TriggerServerEvent('siren_controller:server:SyncState', VehToNet(cache.vehicle))
-
-        local profile = getVehicleProfile(GetEntityModel(cache.vehicle))
-
-        if GetVehicleClass(cache.vehicle) == 18 and profile then
-            local enabledExtras = profile.extrasToBeEnabledOnSpawn
-
-            for i = 1, 12 do
-                local shouldEnable = false
-                for _, extra in pairs(enabledExtras) do
-                    if extra == i then
-                        shouldEnable = true
-                        break
-                    end
-                end
-
-                if shouldEnable then
-                    SetVehicleExtra(cache.vehicle, i, false)
-                else
-                    SetVehicleExtra(cache.vehicle, i, true)
-                end
-            end
-        end
     end
 
     SetTimeout(0, function()
@@ -423,26 +468,6 @@ lib.onCache('vehicle', function(value)
 
             if not Entity(cache.vehicle).state.stateEnsured then
                 TriggerServerEvent('siren_controller:server:SyncState', VehToNet(cache.vehicle))
-
-                if GetVehicleClass(cache.vehicle) == 18 and profile then
-                    local enabledExtras = profile.extrasToBeEnabledOnSpawn
-
-                    for i = 1, 12 do
-                        local shouldEnable = false
-                        for _, extra in pairs(enabledExtras) do
-                            if extra == i then
-                                shouldEnable = true
-                                break
-                            end
-                        end
-
-                        if shouldEnable then
-                            SetVehicleExtra(cache.vehicle, i, false)
-                        else
-                            SetVehicleExtra(cache.vehicle, i, true)
-                        end
-                    end
-                end
             end
 
             while (cache.seat == -1 or cache.seat == 0) and isVehAllowed(false) do
@@ -679,6 +704,7 @@ lib.addKeybind({
     description = 'Airhorn',
     defaultKey = Config.Controls.airhorn,
     onPressed = function()
+        if hornDebounce then return end
         local profile = getVehicleProfile(GetEntityModel(cache.vehicle))
         if not profile then return end
 
@@ -693,6 +719,8 @@ lib.addKeybind({
             return
         end
 
+        hornDebounce = true
+
         if state.sirenMode > 0 then
             restoreSiren = state.sirenMode
             state:set('sirenMode', 0, true)
@@ -704,7 +732,16 @@ lib.addKeybind({
         state:set('horn', true, true)
     end,
     onReleased = function()
-        if not isVehAllowed(false) then return end
+        hornDebounce = false
+        if not isVehAllowed(false) then
+            -- force kill horn even if vehicle check fails, prevents stuck horn
+            local veh = cache.vehicle or GetPlayersLastVehicle()
+            if veh and veh > 0 then
+                Entity(veh).state:set('horn', false, true)
+            end
+            sendHud('airhorn', false)
+            return
+        end
 
         local state = Entity(cache.vehicle).state
 
@@ -892,6 +929,7 @@ lib.addKeybind({
     description = 'Wail siren',
     defaultKey = Config.Controls.sirenWail,
     onPressed = function()
+        if sirenDebounce then return end
         if not isVehAllowed(false) then return end
 
         local state = Entity(cache.vehicle).state
@@ -904,6 +942,9 @@ lib.addKeybind({
 
             return
         end
+
+        sirenDebounce = true
+        SetTimeout(DEBOUNCE_MS, function() sirenDebounce = false end)
 
         local newSirenMode = state.sirenMode == 1 and 0 or 1
 
@@ -924,6 +965,7 @@ lib.addKeybind({
     description = 'Yelp siren',
     defaultKey = Config.Controls.sirenYelp,
     onPressed = function()
+        if sirenDebounce then return end
         if not isVehAllowed(false) then return end
 
         local state = Entity(cache.vehicle).state
@@ -936,6 +978,9 @@ lib.addKeybind({
 
             return
         end
+
+        sirenDebounce = true
+        SetTimeout(DEBOUNCE_MS, function() sirenDebounce = false end)
 
         local newSirenMode = state.sirenMode == 2 and 0 or 2
 
@@ -1035,11 +1080,30 @@ lib.addKeybind({
 
 local function applyStageExtras(vehicle, extrasToDisable, extrasToEnable)
     if extrasToDisable and extrasToEnable then
+        -- Build a lookup of park extras so we don't overwrite them while park mode is active
+        local parkExtrasLookup = {}
+        local state = Entity(vehicle).state
+        if state.park then
+            local profile = getVehicleProfile(GetEntityModel(vehicle))
+            if profile and profile.parkConfig then
+                local parkExtras = profile.parkConfig.useTimeBasedParkModes
+                    and mergeExtras(profile.parkConfig.dayParkModeExtras or {}, profile.parkConfig.nightParkModeExtras or {})
+                    or (profile.parkConfig.parkModeExtras or {})
+                for _, e in ipairs(parkExtras) do
+                    parkExtrasLookup[e] = true
+                end
+            end
+        end
+
         for _, extra in ipairs(extrasToDisable) do
-            SetVehicleExtra(vehicle, extra, 1)
+            if not parkExtrasLookup[extra] then
+                SetVehicleExtra(vehicle, extra, 1)
+            end
         end
         for _, extra in ipairs(extrasToEnable) do
-            SetVehicleExtra(vehicle, extra, 0)
+            if not parkExtrasLookup[extra] then
+                SetVehicleExtra(vehicle, extra, 0)
+            end
         end
     end
 end
@@ -1166,6 +1230,7 @@ lib.addKeybind({
     description = 'Activate Rumbler',
     defaultKey = Config.Controls.rumblerActivate,
     onPressed = function()
+        if rumblerDebounce then return end
         local profile = getVehicleProfile(GetEntityModel(cache.vehicle))
         if not profile then return end
 
@@ -1182,16 +1247,25 @@ lib.addKeybind({
             return
         end
 
+        rumblerDebounce = true
+        SetTimeout(DEBOUNCE_MS, function() rumblerDebounce = false end)
+
         sendAudio(Config.Sirens[currentSiren].pressSound, 0.7)
         sendHud('rumbler', not state.rumbler)
 
+        local currentMode = state.sirenMode
+        local currentHorn = state.horn
         state:set('rumbler', not state.rumbler, true)
 
-        if state.sirenMode > 0 then
-            state:set('sirenMode', state.sirenMode, true)
+        if currentMode > 0 then
+            state:set('sirenMode', 0, true)
+            Wait(50)
+            state:set('sirenMode', currentMode, true)
         end
 
-        if state.horn then
+        if currentHorn then
+            state:set('horn', false, true)
+            Wait(50)
             state:set('horn', true, true)
         end
     end
@@ -1280,7 +1354,7 @@ local function addControllerBind(_, control, action)
             if isController() and IsControlJustPressed(0, control) and isVehAllowed(false) then
                 action()
             end
-            Wait(0)
+            Wait((cache.vehicle and isController()) and 0 or 500) -- PERF: only poll the pad in a vehicle WITH a controller
         end
     end)
 end
@@ -1396,7 +1470,7 @@ CreateThread(function()
             manualActive = false
         end
         ::skip::
-        Wait(0)
+        Wait((cache.vehicle and isController()) and 0 or 500) -- PERF: only poll in a vehicle WITH a controller
     end
 end)
 
@@ -1437,7 +1511,7 @@ CreateThread(function()
         else
             airhornActive = false
         end
-        Wait(0)
+        Wait((cache.vehicle and isController()) and 0 or 500) -- PERF: only poll in a vehicle WITH a controller
     end
 end)
 
